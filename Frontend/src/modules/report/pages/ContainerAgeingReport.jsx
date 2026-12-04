@@ -10,7 +10,7 @@ import { useGetContainerAgeingDetailsQuery } from '../../../store/api/ymsApi'
 
 const BUCKETS = ['0-5 Days', '6-10 Days', '11-20 Days', '21-30 Days', 'Above 30 Days']
 const BUCKET_CARD_LABELS = ['0-5 Days', '6-10 Days', '11-20 Days', '21-30 Days', '30+ Days']
-const BUCKET_TONES = ['emerald', 'violet', 'amber', 'orange', 'rose']
+const BUCKET_TONES = ['emerald', 'violet', 'amber', 'sky', 'rose']
 const PROCESSES = ['EMPTY', 'DOMESTIC', 'EXPORT', 'IMPORT']
 
 const formatDate = (raw) => {
@@ -34,7 +34,7 @@ const BucketBadge = ({ val }) => {
   const cls = val === '0-5 Days' ? 'bg-emerald-100 text-emerald-700'
     : val === '6-10 Days' ? 'bg-violet-100 text-violet-700'
     : val === '11-20 Days' ? 'bg-amber-100 text-amber-700'
-    : val === '21-30 Days' ? 'bg-orange-100 text-orange-700'
+    : val === '21-30 Days' ? 'bg-sky-100 text-sky-700'
     : 'bg-rose-100 text-rose-700'
   return <span className={`px-2 py-0.5 rounded text-xs font-semibold whitespace-nowrap ${cls}`}>{val || '—'}</span>
 }
