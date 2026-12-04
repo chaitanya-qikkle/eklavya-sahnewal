@@ -493,10 +493,10 @@
 # # ═════════════════════════════════════════════════════════════════════════════
 # # Routes (only the two that are needed)
 # # ═════════════════════════════════════════════════════════════════════════════
-# router = APIRouter(tags=["Stitching"])
+# stiching_router = APIRouter(tags=["Stitching"])
 
 
-# @router.get("/stitching-images/{gate}/{date}/{container}/{filename}", summary="Get one stitching image")
+# @stiching_router.get("/stitching-images/{gate}/{date}/{container}/{filename}", summary="Get one stitching image")
 # @handle_errors
 # def get_image(gate: str, date: str, container: str, filename: str):
 #     if gate not in GATES:
@@ -514,7 +514,7 @@
 #     return FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
 
-# @router.post("/stitching/mail/send", summary="Scan and send the mail now")
+# @stiching_router.post("/stitching/mail/send", summary="Scan and send the mail now")
 # @handle_errors
 # def send_mail(hours: Optional[float] = None, dry_run: bool = False):
 #     return {"success": True, "data": run_mail_round(hours, dry_run)}
