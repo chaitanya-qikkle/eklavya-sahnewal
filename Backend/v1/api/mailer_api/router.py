@@ -1,0 +1,12 @@
+from fastapi import APIRouter
+from v1.api.mailer_api.mailer import stiching_router
+from v1.api.mailer_api.wb_mailer import wbin_router
+
+
+mailer_router = APIRouter()
+
+mailer_router.include_router(stiching_router)
+mailer_router.include_router(wbin_router)
+
+
+
