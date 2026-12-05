@@ -17,7 +17,7 @@ from urllib.parse import quote
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-log = logging.getLogger("stitching.gateout")
+log = logging.getLogger("gateout")
 HERE = Path(__file__).resolve().parent
 
 
@@ -51,7 +51,7 @@ def _env(*names: str, default: str = "") -> str:
 STITCH_ROOT = Path(os.getenv("BASE_DIR") or os.getenv("STITCHING_DIR")
                    or r"D:\Application\eklavya-budget-main\stitching").resolve()
 PUBLIC_URL = os.getenv("PUBLIC_URL", "http://112.196.90.158:8080").rstrip("/")
-IMAGE_ROUTE = os.getenv("IMAGE_ROUTE", "v1/mailer/stitching-images").strip("/")
+IMAGE_ROUTE = os.getenv("IMAGE_ROUTE", "v1/mailer/container-images").strip("/")
 
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
@@ -209,17 +209,17 @@ def _sort_key(name: str):
 
 
 def _disk_images(gate: str, day: str, cont: str) -> List[str]:
-    """The procedure builds paths for every image, even missing ones: keep only real files."""
+    """The procedure builds paths for every image, even missing ones: keep only the real DAMAGE image files."""
     try:
         files = [f.name for f in (STITCH_ROOT / gate / day / cont).iterdir()
-                 if f.is_file() and f.suffix.lower() in IMG_EXT]
+                 if f.is_file() and f.suffix.lower() in IMG_EXT and f.stem.lower().startswith("damage")]
     except OSError:
         return []
     return sorted(files, key=_sort_key)
 
 
 def scan(start: float, end: float) -> List[dict]:
-    """Containers surveyed in (start, end] according to the database, with the files really on disk."""
+    """Containers surveyed in (start, end] according to the database, with their damage images really on disk."""
     if not STITCH_ROOT.is_dir():
         # stop here, otherwise every container would look "without images" and the window would be lost
         raise ApiError(500, "IMAGE_ROOT_NOT_FOUND", f"Image folder not found: {STITCH_ROOT}")
@@ -251,18 +251,16 @@ def scan(start: float, end: float) -> List[dict]:
             key = (gate, m.group(1) if m else t.strftime("%Y%m%d"), cont)
             found[key] = max(found.get(key, 0.0), t.timestamp())
 
-    rows, no_images = [], []
+    rows, no_damage = [], []
     for (gate, day, cont), ts in found.items():
-        names = _disk_images(gate, day, cont)
-        if not names:                                          # nothing to look at -> not mailed
-            no_images.append(cont)
+        names = _disk_images(gate, day, cont)                  # damage images only
+        if not names:                                          # no damage image -> not mailed
+            no_damage.append(cont)
             continue
-        rows.append({"gate": gate, "date": day, "container": cont, "images": names, "last": ts,
-                     "damage": any(Path(n).stem.lower().startswith("damage") for n in names)})
-    if no_images:
-        log.warning("%d container(s) skipped, no image files in the folder: %s",
-                    len(no_images), ", ".join(no_images[:10]))
-    rows.sort(key=lambda r: (GATES.index(r["gate"]), not r["damage"], r["last"]))   # damage first
+        rows.append({"gate": gate, "date": day, "container": cont, "images": names, "last": ts})
+    if no_damage:
+        log.info("%d container(s) skipped, no damage image: %s", len(no_damage), ", ".join(no_damage[:10]))
+    rows.sort(key=lambda r: (GATES.index(r["gate"]), r["last"]))   # oldest to newest
     return rows
 
 
@@ -274,11 +272,10 @@ def _render_block(r: dict) -> str:
         f'<a href="{image_url(r["gate"], r["date"], r["container"], n)}" '
         'style="display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border-radius:10px;'
         'font-size:12px;text-decoration:none;'
-        f'{"background:#fee2e2;color:#b91c1c" if Path(n).stem.lower().startswith("damage") else "background:#e0e7ff;color:#3730a3"}">'
+        'background:#fee2e2;color:#b91c1c">'
         f'{escape(Path(n).stem.replace("_", " "))}</a>' for n in r["images"])
-    badge = ' <span style="color:#b91c1c;font-size:12px">&#9888; DAMAGE</span>' if r["damage"] else ""
     return ('<div style="padding:8px 10px;border-top:1px solid #e5e7eb">'
-            f'<b style="font-size:13px">{escape(r["container"])}</b>{badge} '
+            f'<b style="font-size:13px">{escape(r["container"])}</b> '
             f'<span style="color:#6b7280;font-size:12px">&middot; {_fmt(r["last"], "%d-%m %H:%M")}</span>'
             f'<div>{links}</div></div>')
 
@@ -304,19 +301,16 @@ def _chunk(rows: List[dict], max_bytes: int) -> List[List[dict]]:
 
 def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
     n_img = sum(len(r["images"]) for r in rows)
-    n_dmg = sum(r["damage"] for r in rows)
-    subject = (f"[Stitching Main Gate Out] {_fmt(end)} - {len(rows)} container(s), {n_img} image(s)"
-               + (f", {n_dmg} damage" if n_dmg else "") + (f" (part {part}/{parts})" if parts > 1 else ""))
+    subject = (f"[Main Gate Out] {_fmt(end)} - {len(rows)} container(s), {n_img} damage image(s)"
+               + (f" (part {part}/{parts})" if parts > 1 else ""))
 
     summary = ""
     for g in GATES:
         g_rows = [r for r in rows if r["gate"] == g]
         if g_rows:
-            g_dmg = sum(r["damage"] for r in g_rows)
             summary += (f'<tr><td style="padding:5px 10px">{GATE_LABEL[g]}</td>'
                         f'<td style="padding:5px 10px">{len(g_rows)}</td>'
-                        f'<td style="padding:5px 10px">{sum(len(r["images"]) for r in g_rows)}</td>'
-                        f'<td style="padding:5px 10px;color:{"#b91c1c" if g_dmg else "#9ca3af"}">{g_dmg}</td></tr>')
+                        f'<td style="padding:5px 10px;color:#b91c1c">{sum(len(r["images"]) for r in g_rows)}</td></tr>')
 
     sections = ""
     for g in GATES:
@@ -330,18 +324,16 @@ def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
 
     part_note = (f'<div style="font-size:12px;margin-top:2px">Part {part} of {parts} '
                  f'({len(chunk)} of {len(rows)} containers in this mail)</div>' if parts > 1 else "")
-    dmg_note = f' &middot; <b style="color:#b91c1c">{n_dmg} with damage</b>' if n_dmg else ""
     html = f"""<html><body style="font-family:Arial,sans-serif;color:#374151;max-width:760px">
 <div style="background:#1d4ed8;color:#fff;padding:14px 18px;border-radius:8px">
-<div style="font-size:18px;font-weight:bold">Main Gate Out - Stitching Images</div>
+<div style="font-size:18px;font-weight:bold">Main Gate Out</div>
 <div style="font-size:12px;opacity:.9">{_fmt(start)} to {_fmt(end)}</div>{part_note}</div>
-<p style="font-size:14px"><b>{len(rows)}</b> containers &middot; <b>{n_img}</b> images{dmg_note}</p>
+<p style="font-size:14px"><b>{len(rows)}</b> containers &middot; <b style="color:#b91c1c">{n_img}</b> damage images</p>
 <table style="border-collapse:collapse;font-size:13px;border:1px solid #e5e7eb">
 <tr style="background:#f3f4f6;text-align:left"><th style="padding:5px 10px">Gate</th>
-<th style="padding:5px 10px">Containers</th><th style="padding:5px 10px">Images</th>
-<th style="padding:5px 10px">Damage</th></tr>{summary}</table>
+<th style="padding:5px 10px">Containers</th><th style="padding:5px 10px">Damage Images</th></tr>{summary}</table>
 {sections}
-<p style="font-size:11px;color:#9ca3af;margin-top:24px">Auto generated - Stitching Mailer</p>
+<p style="font-size:11px;color:#9ca3af;margin-top:24px">Auto generated</p>
 </body></html>"""
     return {"subject": subject, "html": html}
 
@@ -427,8 +419,8 @@ def run_gateout_mail_round(hours: Optional[float] = None, dry_run: bool = False)
         mails = build_mails(rows, start, end) if rows else []
         mode = "dry_run" if dry_run else ("test" if hours else "normal")
         result = {"mode": mode, "window": {"from": _iso(start), "to": _iso(end)},
-                  "containers": len(rows), "images": sum(len(r["images"]) for r in rows),
-                  "damage": sum(r["damage"] for r in rows), "mails_built": len(mails),
+                  "containers": len(rows), "damage_images": sum(len(r["images"]) for r in rows),
+                  "mails_built": len(mails),
                   "mails_sent": 0, "pending": len(_read_json(PENDING_FILE, []))}
         log.info("Round %s: %d container(s), %d mail(s)", mode, len(rows), len(mails))
 
@@ -464,7 +456,7 @@ def run_gateout_mail_round(hours: Optional[float] = None, dry_run: bool = False)
 # ═════════════════════════════════════════════════════════════════════════════
 # Route
 # ═════════════════════════════════════════════════════════════════════════════
-gateout_router = APIRouter(tags=["Stitching Main Gate Out"])
+gateout_router = APIRouter(tags=["Mailer Gate Out"])
 
 
 @gateout_router.post("/gateout/mail/send", summary="Scan Main Gate Out and send the mail now")
