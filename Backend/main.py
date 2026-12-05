@@ -18,6 +18,9 @@ from modules.orders.router import router as orders_router
 from modules.device_ingest.router import router as device_ingest_router
 from app.api.router import api_router
 from scheduler.email_scheduler import start_scheduler, stop_scheduler
+from scheduler.email_ocr_inventry_scheduler import start_ocr_scheduler, stop_ocr_scheduler
+from scheduler.machine_utilization_scheduler import start_machine_scheduler, stop_machine_scheduler
+from scheduler.email_gateinout_scheduler import start_gate_scheduler, stop_gate_scheduler
 import logging
 import logging.handlers
 
@@ -69,10 +72,15 @@ DEBUG_MODE   = os.getenv("DEBUG", "true").strip().lower() == "true"
 # # ── App lifespan (startup / shutdown hooks) ───────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    start_scheduler()        
+    start_scheduler()
+    start_ocr_scheduler()
+    start_machine_scheduler()
+    start_gate_scheduler()
     yield
     stop_scheduler()
-
+    stop_ocr_scheduler()
+    stop_machine_scheduler()
+    stop_gate_scheduler()
 
 app = FastAPI(
     title="YMS — Yard Management System",

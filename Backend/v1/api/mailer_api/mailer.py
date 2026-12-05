@@ -69,9 +69,8 @@ DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_ENCRYPT = "yes" if _flag("DB_ENCRYPT") else "no"
 DB_TRUST_CERT = "no" if os.getenv("DB_TRUST_SERVER_CERTIFICATE", "yes").strip().lower() in ("0", "false", "no") else "yes"
 PLANT_ID = int(os.getenv("PLANT_ID", "0"))                       # 0 = all plants
-# Gates the procedure can return today (it is called once per gate; GateName=NULL gives one survey per
-# container only). After the procedure is extended add the new names in .env: SP_GATES=MAINGATE_IN,MAINGATE_OUT,RAILGATE
-SP_GATES = [g.strip().upper() for g in os.getenv("SP_GATES", "MAINGATE_IN,MAINGATE_OUT").split(",") if g.strip()]
+# This mail = Main Gate IN only (MAINGATE_OUT: gateout_mailer.py, WB_IN: wb_mailer.py)
+SP_GATES = ["MAINGATE_IN"]
 
 AUTO_MAIL = _flag("AUTO_MAIL", "0")                              # start the hourly scheduler?
 INTERVAL_MIN = int(os.getenv("INTERVAL_MIN", "60"))
@@ -299,7 +298,7 @@ def _chunk(rows: List[dict], max_bytes: int) -> List[List[dict]]:
 def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
     n_img = sum(len(r["images"]) for r in rows)
     n_dmg = sum(r["damage"] for r in rows)
-    subject = (f"[Stitching] {_fmt(end)} - {len(rows)} container(s), {n_img} image(s)"
+    subject = (f"[Stitching Main Gate In] {_fmt(end)} - {len(rows)} container(s), {n_img} image(s)"
                + (f", {n_dmg} damage" if n_dmg else "") + (f" (part {part}/{parts})" if parts > 1 else ""))
 
     summary = ""
@@ -327,7 +326,7 @@ def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
     dmg_note = f' &middot; <b style="color:#b91c1c">{n_dmg} with damage</b>' if n_dmg else ""
     html = f"""<html><body style="font-family:Arial,sans-serif;color:#374151;max-width:760px">
 <div style="background:#1d4ed8;color:#fff;padding:14px 18px;border-radius:8px">
-<div style="font-size:18px;font-weight:bold">Stitching Images - Hourly Update</div>
+<div style="font-size:18px;font-weight:bold">Main Gate In - Stitching Images</div>
 <div style="font-size:12px;opacity:.9">{_fmt(start)} to {_fmt(end)}</div>{part_note}</div>
 <p style="font-size:14px"><b>{len(rows)}</b> containers &middot; <b>{n_img}</b> images{dmg_note}</p>
 <table style="border-collapse:collapse;font-size:13px;border:1px solid #e5e7eb">
