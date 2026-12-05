@@ -514,7 +514,7 @@ def get_image(gate: str, date: str, container: str, filename: str):
     return FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
 
-@gatein_router.post("/stitching/mail/send", summary="Scan and send the mail now")
+@gatein_router.post("/mail/send", summary="Scan and send the mail now")
 @handle_errors
 def send_mail(hours: Optional[float] = None, dry_run: bool = False):
     return {"success": True, "data": run_mail_round(hours, dry_run)}
