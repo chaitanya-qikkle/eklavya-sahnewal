@@ -413,7 +413,7 @@ def run_wbin_mail_round(hours: Optional[float] = None, dry_run: bool = False) ->
 # ═════════════════════════════════════════════════════════════════════════════
 # Route (include with prefix "/v1/mailer")
 # ═════════════════════════════════════════════════════════════════════════════
-wbin_router = APIRouter(tags=["Mailer WB In"])
+wbin_router = APIRouter()
 
 
 @wbin_router.post("/wbin/mail/send", summary="Scan WB_IN and send the mail now")

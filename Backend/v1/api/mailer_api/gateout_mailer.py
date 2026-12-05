@@ -456,7 +456,7 @@ def run_gateout_mail_round(hours: Optional[float] = None, dry_run: bool = False)
 # ═════════════════════════════════════════════════════════════════════════════
 # Route
 # ═════════════════════════════════════════════════════════════════════════════
-gateout_router = APIRouter(tags=["Mailer Gate Out"])
+gateout_router = APIRouter()
 
 
 @gateout_router.post("/gateout/mail/send", summary="Scan Main Gate Out and send the mail now")

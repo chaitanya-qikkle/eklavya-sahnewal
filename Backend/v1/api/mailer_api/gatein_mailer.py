@@ -484,7 +484,7 @@ def stop_scheduler() -> None:
 # ═════════════════════════════════════════════════════════════════════════════
 # Routes (only the two that are needed)
 # ═════════════════════════════════════════════════════════════════════════════
-gatein_router = APIRouter(tags=["Mailer Gate In"])
+gatein_router = APIRouter()
 
 
 @gatein_router.get("/container-images/{gate}/{date}/{container}/{filename}", summary="Get one container image")
