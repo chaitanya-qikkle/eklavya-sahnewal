@@ -50,7 +50,7 @@ def _env(*names: str, default: str = "") -> str:
 
 STITCH_ROOT = Path(os.getenv("BASE_DIR", r"D:\Application\eklavya-budget-main\stitching")).resolve()
 PUBLIC_URL = os.getenv("PUBLIC_URL", "http://112.196.90.158:8080").rstrip("/")
-IMAGE_ROUTE = os.getenv("IMAGE_ROUTE", "stitching-images").strip("/")
+IMAGE_ROUTE = os.getenv("IMAGE_ROUTE", "v1/mailer/container-images").strip("/")
 
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
@@ -298,7 +298,7 @@ def _chunk(rows: List[dict], max_bytes: int) -> List[List[dict]]:
 def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
     n_img = sum(len(r["images"]) for r in rows)
     n_dmg = sum(r["damage"] for r in rows)
-    subject = (f"[Stitching Main Gate In] {_fmt(end)} - {len(rows)} container(s), {n_img} image(s)"
+    subject = (f"[Main Gate In] {_fmt(end)} - {len(rows)} container(s), {n_img} image(s)"
                + (f", {n_dmg} damage" if n_dmg else "") + (f" (part {part}/{parts})" if parts > 1 else ""))
 
     summary = ""
@@ -326,7 +326,7 @@ def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
     dmg_note = f' &middot; <b style="color:#b91c1c">{n_dmg} with damage</b>' if n_dmg else ""
     html = f"""<html><body style="font-family:Arial,sans-serif;color:#374151;max-width:760px">
 <div style="background:#1d4ed8;color:#fff;padding:14px 18px;border-radius:8px">
-<div style="font-size:18px;font-weight:bold">Main Gate In - Stitching Images</div>
+<div style="font-size:18px;font-weight:bold">Main Gate In</div>
 <div style="font-size:12px;opacity:.9">{_fmt(start)} to {_fmt(end)}</div>{part_note}</div>
 <p style="font-size:14px"><b>{len(rows)}</b> containers &middot; <b>{n_img}</b> images{dmg_note}</p>
 <table style="border-collapse:collapse;font-size:13px;border:1px solid #e5e7eb">
@@ -334,7 +334,7 @@ def _render_mail(chunk, rows, part, parts, start, end) -> Dict[str, str]:
 <th style="padding:5px 10px">Containers</th><th style="padding:5px 10px">Images</th>
 <th style="padding:5px 10px">Damage</th></tr>{summary}</table>
 {sections}
-<p style="font-size:11px;color:#9ca3af;margin-top:24px">Auto generated - Stitching Mailer</p>
+<p style="font-size:11px;color:#9ca3af;margin-top:24px">Auto generated</p>
 </body></html>"""
     return {"subject": subject, "html": html}
 
@@ -492,10 +492,11 @@ def stop_scheduler() -> None:
 # ═════════════════════════════════════════════════════════════════════════════
 # Routes (only the two that are needed)
 # ═════════════════════════════════════════════════════════════════════════════
-stiching_router = APIRouter(tags=["Stitching"])
+gatein_router = APIRouter(tags=["Mailer Gate In"])
 
 
-@stiching_router.get("/stitching-images/{gate}/{date}/{container}/{filename}", summary="Get one stitching image")
+@gatein_router.get("/container-images/{gate}/{date}/{container}/{filename}", summary="Get one container image")
+@gatein_router.get("/stitching-images/{gate}/{date}/{container}/{filename}", include_in_schema=False)   # old links in earlier mails
 @handle_errors
 def get_image(gate: str, date: str, container: str, filename: str):
     if gate not in GATES:
@@ -513,7 +514,7 @@ def get_image(gate: str, date: str, container: str, filename: str):
     return FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
 
-@stiching_router.post("/stitching/mail/send", summary="Scan and send the mail now")
+@gatein_router.post("/stitching/mail/send", summary="Scan and send the mail now")
 @handle_errors
 def send_mail(hours: Optional[float] = None, dry_run: bool = False):
     return {"success": True, "data": run_mail_round(hours, dry_run)}
