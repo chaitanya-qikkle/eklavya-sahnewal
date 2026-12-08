@@ -260,9 +260,7 @@ def build_summary_table(summary: List[Dict[str, Any]]) -> str:
     return (
         '<table cellpadding="0" cellspacing="0" border="0" '
         'style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;">'
-        f'<tr><th style="{_TH}text-align:left;">Count of Container No</th>'
-        f'<th style="{_TH}font-weight:400;" colspan="3">Column Labels</th></tr>'
-        f'<tr><th style="{_TH}font-weight:400;">Row Labels</th>'
+        f'<tr><th style="{_TH}">Count of Container No</th>'
         f'<th style="{_TH}font-weight:400;">20</th>'
         f'<th style="{_TH}font-weight:400;">40</th>'
         f'<th style="{_TH}font-weight:400;">Grand Total</th></tr>'
