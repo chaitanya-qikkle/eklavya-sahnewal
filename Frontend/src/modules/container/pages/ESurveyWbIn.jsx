@@ -531,16 +531,16 @@ export default function ESurveyWbIn() {
   return (
     <div className="w-full min-h-screen relative overflow-hidden bg-cover bg-center"
       style={{ backgroundImage: "url('/Images/bgimageold.png')" }}>
-      <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-[1px]" />
+      <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px]" />
       <div className="relative z-10 flex flex-col min-h-screen">
         <Navbar />
         <main className="flex-1 px-4 sm:px-6 pb-10">
 
           <header className="flex flex-wrap items-end justify-between gap-4 py-6">
             <div>
-              <p className="text-xs tracking-[0.25em] text-white/50 font-semibold uppercase">Container Management</p>
-              <h1 className="text-3xl font-black text-white flex items-center gap-2"><MdQrCodeScanner /> E-Survey (WB IN)</h1>
-              <p className="text-sm text-white/50 mt-1">{surveys.length.toLocaleString()} total records</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-500 font-semibold">Container Management</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#0e4a78] flex items-center gap-2 mt-0.5"><MdQrCodeScanner /> E-Survey (WB IN)</h1>
+              <p className="text-slate-500 mt-0.5 text-sm">{surveys.length.toLocaleString()} total records</p>
             </div>
             <div className="bg-gradient-to-br from-[#0e4a78] to-[#0a3b61] rounded-xl shadow-lg px-5 py-3 text-white">
               <p className="text-xs uppercase tracking-wider font-semibold text-blue-100">Total</p>
