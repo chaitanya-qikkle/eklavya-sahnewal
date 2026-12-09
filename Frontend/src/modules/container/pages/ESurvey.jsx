@@ -7,7 +7,7 @@ import {
   FiSearch, FiRefreshCw, FiChevronUp, FiChevronDown, FiX,
   FiCamera, FiMessageSquare, FiArrowLeft, FiArrowRight,
   FiFilter, FiCalendar, FiCheckCircle, FiAlertTriangle,
-  FiEye, FiFileText, FiShield, FiLogIn, FiLogOut,
+  FiEye, FiFileText, FiShield, FiLogIn, FiLogOut, FiEdit3, FiRotateCcw, FiTrash2,
 } from 'react-icons/fi'
 import { MdQrCodeScanner } from 'react-icons/md'
 import Navbar from '../../../components/layout/Navbar'
@@ -57,8 +57,30 @@ function getImageUrl(row, key) {
   return buildAssetUrl(raw)
 }
 
+// ── paint (draw on image) ─────────────────────────────────────────────────────
+// A stroke = { color, size, pts:[[x,y],...] }; x/y are 0..1 of the image,
+// size is a fraction of image width → same drawing on screen at any zoom and in the PDF.
+const PAINT_COLORS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ffffff', '#000000']
+const PAINT_SIZES  = [{ label: 'S', v: 0.003 }, { label: 'M', v: 0.006 }, { label: 'L', v: 0.011 }]
+
+function drawStrokes(ctx, strokes, ox, oy, rw, rh) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  for (const st of strokes || []) {
+    if (!st.pts?.length) continue
+    ctx.strokeStyle = st.color; ctx.fillStyle = st.color
+    ctx.lineWidth = Math.max(1, st.size * rw)
+    ctx.beginPath()
+    st.pts.forEach(([x, y], i) => { const px = ox + x * rw, py = oy + y * rh; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py) })
+    if (st.pts.length === 1) {
+      const [x, y] = st.pts[0]
+      ctx.arc(ox + x * rw, oy + y * rh, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill()
+    } else ctx.stroke()
+  }
+}
+
 // returns { dataUrl, w, h } so the PDF can keep the original aspect ratio
-function loadImageForPdf(url) {
+// (strokes = paint marks to burn into the image)
+function loadImageForPdf(url, strokes) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -66,7 +88,9 @@ function loadImageForPdf(url) {
       const canvas = document.createElement('canvas')
       canvas.width = img.naturalWidth
       canvas.height = img.naturalHeight
-      canvas.getContext('2d').drawImage(img, 0, 0)
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      drawStrokes(ctx, strokes, 0, 0, img.naturalWidth, img.naturalHeight)
       resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.85), w: img.naturalWidth, h: img.naturalHeight })
     }
     img.onerror = reject
@@ -132,7 +156,7 @@ function ThumbBtn({ url, short, name, damage }) {
 }
 
 // ─── sub-components ───────────────────────────────────────────────────────────
-function SurveyImg({ url }) {
+function SurveyImg({ url, onLoad }) {
   const [err, setErr] = useState(false)
   useEffect(() => setErr(false), [url])
   if (!url || err) return (
@@ -141,7 +165,63 @@ function SurveyImg({ url }) {
       <p className="text-xs text-white/30 font-bold uppercase tracking-widest">No Image</p>
     </div>
   )
-  return <img src={url} alt="survey" className="w-full h-full object-contain select-none" onError={() => setErr(true)} draggable={false} />
+  return <img src={url} alt="survey" className="w-full h-full object-contain select-none" onLoad={onLoad} onError={() => setErr(true)} draggable={false} />
+}
+
+// Image + transparent canvas on top. paintMode=true → user can draw on it.
+function PaintableImg({ url, strokes, paintMode, color, size, onAddStroke }) {
+  const boxRef = useRef(null), canvasRef = useRef(null)
+  const [nat, setNat]   = useState(null)
+  const [box, setBox]   = useState({ w: 0, h: 0 })
+  const [live, setLive] = useState(null)
+
+  useEffect(() => { setNat(null) }, [url])
+  useEffect(() => {
+    const el = boxRef.current; if (!el) return
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el); setBox({ w: el.clientWidth, h: el.clientHeight })
+    return () => ro.disconnect()
+  }, [])
+
+  // where the picture really is inside the box (object-contain letterboxing)
+  const rect = useMemo(() => {
+    if (!nat || !box.w || !box.h) return null
+    const s = Math.min(box.w / nat.w, box.h / nat.h)
+    const w = nat.w * s, h = nat.h * s
+    return { x: (box.w - w) / 2, y: (box.h - h) / 2, w, h }
+  }, [nat, box])
+
+  useEffect(() => {
+    const cv = canvasRef.current; if (!cv || !rect) return
+    const dpr = window.devicePixelRatio || 1
+    cv.width = box.w * dpr; cv.height = box.h * dpr
+    const ctx = cv.getContext('2d')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    drawStrokes(ctx, live ? [...(strokes || []), live] : strokes, rect.x, rect.y, rect.w, rect.h)
+  }, [strokes, live, rect, box])
+
+  const pt = (e) => {
+    const b = canvasRef.current.getBoundingClientRect()
+    const x = (e.clientX - b.left - rect.x) / rect.w, y = (e.clientY - b.top - rect.y) / rect.h
+    return [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]
+  }
+  const down = (e) => {
+    if (!paintMode || !rect) return
+    e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId)
+    setLive({ color, size, pts: [pt(e)] })
+  }
+  const move = (e) => { if (live) setLive(l => ({ ...l, pts: [...l.pts, pt(e)] })) }
+  const up   = () => { if (live) { onAddStroke(live); setLive(null) } }
+
+  return (
+    <div ref={boxRef} className="relative w-full h-full">
+      <SurveyImg url={url} onLoad={(e) => setNat({ w: e.target.naturalWidth, h: e.target.naturalHeight })} />
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', touchAction: 'none', cursor: paintMode ? 'crosshair' : 'default' }}
+        className={`absolute inset-0 ${paintMode ? '' : 'pointer-events-none'}`}
+        onMouseDown={(e) => paintMode && e.stopPropagation()}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+    </div>
+  )
 }
 
 function SortIcon({ col, sortField, sortDir }) {
@@ -184,6 +264,10 @@ export default function ESurvey() {
   const [activeSurvey, setActiveSurvey] = useState(null)
   const [step,         setStep]         = useState(1)
   const [zoom,         setZoom]         = useState(1)
+  const [paint,        setPaint]        = useState({})      // { [side.key]: stroke[] }
+  const [paintMode,    setPaintMode]    = useState(false)
+  const [paintColor,   setPaintColor]   = useState(PAINT_COLORS[0])
+  const [paintSize,    setPaintSize]    = useState(PAINT_SIZES[1].v)
   const [form,         setForm]         = useState({
     leftRemark: '', rightRemark: '', topRemark: '',
     leftDamageRemark: '', rightDamageRemark: '',
@@ -257,7 +341,7 @@ export default function ESurvey() {
   }
 
   const startSurvey  = (sv) => {
-    setActiveSurvey(sv); setStep(1); setZoom(1)
+    setActiveSurvey(sv); setStep(1); setZoom(1); setPaint({}); setPaintMode(false)
     setForm(f => ({
       ...f, containerNo: sv.ContainerNo || '', containerSize: sv.ContSize || '',
       containerType: sv.ContType || '', documentNo: sv.DocumentNo || '',
@@ -265,9 +349,12 @@ export default function ESurvey() {
       leftDamageRemark: '', rightDamageRemark: '', overallRemark: '',
     }))
   }
-  const cancelSurvey = () => { setActiveSurvey(null); setZoom(1) }
+  const cancelSurvey = () => { setActiveSurvey(null); setZoom(1); setPaint({}); setPaintMode(false) }
   const nextStep     = () => { if (step < REPORT_STEP) { setStep(s => s + 1); setZoom(1) } }
   const prevStep     = () => { if (step > 1) { setStep(s => s - 1); setZoom(1) } }
+  const addStroke   = (key, st) => setPaint(p => ({ ...p, [key]: [...(p[key] || []), st] }))
+  const undoStroke  = (key) => setPaint(p => ({ ...p, [key]: (p[key] || []).slice(0, -1) }))
+  const clearPaint  = (key) => setPaint(p => ({ ...p, [key]: [] }))
   const handleChange = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   // ── PDF: "SURVEY REPORT CONTAINER CONDITION" format (GDL Sahnewal) ─────────
@@ -417,11 +504,11 @@ export default function ESurvey() {
     const h2 = availH * 0.40
     const h3 = availH * 0.30
     const cells = [
-      { label: 'LEFT SIDE',    url: getImageUrl(sv, 'IMG_LEFT'),  x: M,        y: IMG_TOP,           w: HALF, h: h1 },
-      { label: 'RIGHT SIDE',   url: getImageUrl(sv, 'IMG_RIGHT'), x: M + HALF, y: IMG_TOP,           w: HALF, h: h1 },
-      { label: 'TOP VIEW',     url: getImageUrl(sv, 'IMG_TOP'),   x: M,        y: IMG_TOP + h1,      w: CW,   h: h2 },
-      { label: 'LEFT DAMAGE',  url: getImageUrl(sv, 'Left2'),     x: M,        y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
-      { label: 'RIGHT DAMAGE', url: getImageUrl(sv, 'Right2'),    x: M + HALF, y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
+      { label: 'LEFT SIDE',    key: 'left', url: getImageUrl(sv, 'IMG_LEFT'),  x: M,        y: IMG_TOP,           w: HALF, h: h1 },
+      { label: 'RIGHT SIDE',   key: 'right', url: getImageUrl(sv, 'IMG_RIGHT'), x: M + HALF, y: IMG_TOP,           w: HALF, h: h1 },
+      { label: 'TOP VIEW',     key: 'top', url: getImageUrl(sv, 'IMG_TOP'),   x: M,        y: IMG_TOP + h1,      w: CW,   h: h2 },
+      { label: 'LEFT DAMAGE',  key: 'leftDamage', url: getImageUrl(sv, 'Left2'),     x: M,        y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
+      { label: 'RIGHT DAMAGE', key: 'rightDamage', url: getImageUrl(sv, 'Right2'),    x: M + HALF, y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
     ]
     const LABEL_H = 6
     for (const c of cells) {
@@ -438,7 +525,7 @@ export default function ESurvey() {
       let drawn = false
       if (c.url) {
         try {
-          const { dataUrl, w, h } = await loadImageForPdf(c.url)
+          const { dataUrl, w, h } = await loadImageForPdf(c.url, paint[c.key])
           const s = Math.min(boxW / w, boxH / h)
           const dw = w * s, dh = h * s
           doc.addImage(dataUrl, 'JPEG', boxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh, undefined, 'FAST')
@@ -474,7 +561,7 @@ export default function ESurvey() {
 
     // doc.save(`esurvey-${sv.ContainerNo || 'report'}-${today.slice(0, 10)}.pdf`)
     doc.save(`esurvey-${sv.ContainerNo || 'report'}-${toDate.slice(0, 10)}.pdf`)
-  }, [today, loggedInName, toDate])
+  }, [today, loggedInName, toDate, paint])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -558,9 +645,33 @@ export default function ESurvey() {
                       className={`w-full h-full overflow-auto ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
                       <div className="m-auto flex items-center justify-center origin-center transition-transform duration-100"
                         style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
-                        <SurveyImg url={imgUrl} />
+                        <PaintableImg url={imgUrl} strokes={paint[side.key]} paintMode={paintMode}
+                          color={paintColor} size={paintSize} onAddStroke={(st) => addStroke(side.key, st)} />
                       </div>
                     </div>
+                    {/* paint toolbar */}
+                    {imgUrl && (
+                      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 bg-black/70 backdrop-blur border border-white/20 rounded-full px-2 py-1.5">
+                        <button type="button" onClick={() => setPaintMode(m => !m)}
+                          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider transition-all ${paintMode ? 'bg-emerald-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+                          <FiEdit3 size={13} /> Paint
+                        </button>
+                        {paintMode && (<>
+                          {PAINT_COLORS.map(c => (
+                            <button key={c} type="button" onClick={() => setPaintColor(c)} style={{ background: c }}
+                              className={`w-5 h-5 rounded-full border-2 transition-transform ${paintColor === c ? 'border-emerald-400 scale-125' : 'border-white/40'}`} />
+                          ))}
+                          <span className="w-px h-4 bg-white/20" />
+                          {PAINT_SIZES.map(s => (
+                            <button key={s.label} type="button" onClick={() => setPaintSize(s.v)}
+                              className={`w-6 h-6 rounded-full text-[10px] font-black ${paintSize === s.v ? 'bg-white text-slate-900' : 'bg-white/10 text-white'}`}>{s.label}</button>
+                          ))}
+                          <span className="w-px h-4 bg-white/20" />
+                          <button type="button" title="Undo" onClick={() => undoStroke(side.key)} className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center"><FiRotateCcw size={12} /></button>
+                          <button type="button" title="Clear all" onClick={() => clearPaint(side.key)} className="w-6 h-6 rounded-full bg-white/10 hover:bg-red-500/60 text-white flex items-center justify-center"><FiTrash2 size={12} /></button>
+                        </>)}
+                      </div>
+                    )}
                     <div className={`absolute top-3 left-3 backdrop-blur border text-white px-3 py-1.5 rounded-full text-[11px] font-bold tracking-widest uppercase pointer-events-none ${
                       side.damage ? 'bg-red-600/70 border-red-300/40' : 'bg-black/60 border-white/20'
                     }`}>{side.name}</div>
@@ -606,7 +717,7 @@ export default function ESurvey() {
                           <div key={s.key} className="min-h-0 flex flex-col bg-slate-900/80 rounded-xl overflow-hidden ring-1 ring-white/10">
                             {/* image */}
                             <div className="flex-1 min-h-0 relative">
-                              <SurveyImg url={url} />
+                              <PaintableImg url={url} strokes={paint[s.key]} />
                               <div className={`absolute top-1.5 left-2 backdrop-blur border text-white px-2 py-0.5 rounded-full text-[9px] font-bold tracking-widest uppercase pointer-events-none ${
                                 s.damage ? 'bg-red-600/70 border-red-300/40' : 'bg-black/60 border-white/20'
                               }`}>{s.name}</div>
