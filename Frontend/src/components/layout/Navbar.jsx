@@ -164,6 +164,8 @@ const Navbar = ({ brand = "Qikkle" }) => {
     "Essential/Container/OnRackContainers":      "/container/onrack",
     "Report/Report/Esurvey":                     "/container/esurvey",
     "Report/Report/EsurveyHistory":              "/container/esurvey-history",
+    "Report/Report/EsurveyWbIn":                 "/container/esurvey-wbin",
+    "container/esurvey-wbin":                    "/container/esurvey-wbin",
     "Report/Report/RailMovementTat":             "/container/rail-movement-tat",
     "Report/Report/OffloadReport":                "/reports/offload-report",
     "Report/Report/PreRailInReport":              "/reports/pre-rail-in-report",

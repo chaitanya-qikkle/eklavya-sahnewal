@@ -76,6 +76,7 @@ const routeDefinitions = [
   { path: '/container/esurvey-history', Component: lazyPage(() => import('./modules/container/pages/ESurveyHistory')) },
   { path: '/container/container-lifecycle', Component: lazyPage(() => import('./modules/container/pages/ContainerLifecycle')) },
   { path: '/container/esurvey', Component: lazyPage(() => import('./modules/container/pages/ESurvey')) },
+  { path: '/container/esurvey-wbin', Component: lazyPage(() => import('./modules/container/pages/ESurveyWbIn')) },
 
   { path: '/gate/trailer-in', Component: lazyPage(() => import('./modules/gate/pages/TrailerGateIn')) },
   { path: '/gate/trailer-out', Component: lazyPage(() => import('./modules/gate/pages/TrailerGateOut')) },
