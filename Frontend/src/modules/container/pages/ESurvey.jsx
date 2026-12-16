@@ -30,28 +30,33 @@ const COMPANY = {
   email: 'esurvey@gdlsahnewal.com',
 }
 
-// 5 images: Left / Right / Top + Left Damage (Left2) / Right Damage (Right2)
+// 6 images: Left / Right / Top + Left Damage (Left2) / Right Damage (Right2) / Top Damage (Top2)
 const SIDES = [
   { key: 'left',        imgKey: 'IMG_LEFT',  name: 'Left Side',    short: 'L',  remarkKey: 'leftRemark'        },
   { key: 'right',       imgKey: 'IMG_RIGHT', name: 'Right Side',   short: 'R',  remarkKey: 'rightRemark'       },
   { key: 'top',         imgKey: 'IMG_TOP',   name: 'Top View',     short: 'T',  remarkKey: 'topRemark'         },
   { key: 'leftDamage',  imgKey: 'Left2',     name: 'Left Damage',  short: 'LD', remarkKey: 'leftDamageRemark',  damage: true },
   { key: 'rightDamage', imgKey: 'Right2',    name: 'Right Damage', short: 'RD', remarkKey: 'rightDamageRemark', damage: true },
+  { key: 'topDamage',   imgKey: 'Top2',      name: 'Top Damage',   short: 'TD', remarkKey: 'topDamageRemark',   damage: true },
 ]
 const STEPS = [
-  { id: 1, label: 'Left'  }, { id: 2, label: 'Right'     },
-  { id: 3, label: 'Top'   }, { id: 4, label: 'L Damage'  },
-  { id: 5, label: 'R Damage' }, { id: 6, label: 'Report' },
+  { id: 1, label: 'Left'     }, { id: 2, label: 'Right'    },
+  { id: 3, label: 'Top'      }, { id: 4, label: 'L Damage' },
+  { id: 5, label: 'R Damage' }, { id: 6, label: 'T Damage' },
+  { id: 7, label: 'Report'   },
 ]
-const REPORT_STEP = STEPS.length // 6
+const REPORT_STEP = STEPS.length // 7
+
+// Ye keys raw "stitching_outputs/..." path deti hain
+const RAW_PATH_KEYS = ['Left2', 'Right2', 'Top2']
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
-// Left2 / Right2 come as "stitching_outputs/MAINGATE_IN/.../damage_left.jpg"
+// Left2 / Right2 / Top2 come as "stitching_outputs/MAINGATE_IN/.../damage_left.jpg"
 // → convert to the same "/v1/container/img?p=..." format the other images use
 function getImageUrl(row, key) {
   const raw = row?.[key]
   if (!raw) return null
-  if (key === 'Left2' || key === 'Right2') {
+  if (RAW_PATH_KEYS.includes(key)) {
     const rel = String(raw).replace(/^\/?stitching_outputs\//, '')
     return buildAssetUrl(`/v1/container/img?p=${rel}`)
   }
@@ -152,7 +157,7 @@ export default function ESurvey() {
   const [paintSize,    setPaintSize]    = useState(PAINT_SIZES[1].v)
   const [form,         setForm]         = useState({
     leftRemark: '', rightRemark: '', topRemark: '',
-    leftDamageRemark: '', rightDamageRemark: '',
+    leftDamageRemark: '', rightDamageRemark: '', topDamageRemark: '',
     containerNo: '', vehicleNo: '', containerSize: '', containerType: '',
     transactionType: '', documentNo: '', surveyBy: '',
     overallRemark: '', placeOfInspection: '', inspectionRequestedOf: '',
@@ -228,7 +233,7 @@ export default function ESurvey() {
       ...f, containerNo: sv.ContainerNo || '', containerSize: sv.ContSize || '',
       containerType: sv.ContType || '', documentNo: sv.DocumentNo || '',
       leftRemark: '', rightRemark: '', topRemark: '',
-      leftDamageRemark: '', rightDamageRemark: '', overallRemark: '',
+      leftDamageRemark: '', rightDamageRemark: '', topDamageRemark: '', overallRemark: '',
     }))
   }
   const cancelSurvey = () => { setActiveSurvey(null); setZoom(1); setPaint({}); setPaintMode(false) }
@@ -345,16 +350,17 @@ export default function ESurvey() {
     const LH = 3.6
     const remarkRows = [
       [['LeftSide Remark:',      f.leftRemark],        ['RightSide Remark:',        f.rightRemark]],
-      [['TopSide Remark:',       f.topRemark],         ['Overall Remark:',          f.overallRemark]],
+      [['TopSide Remark:',       f.topRemark],         ['TopDamage Remark:',        f.topDamageRemark]],
       [['LeftDamage Remark:',    f.leftDamageRemark],  ['RightDamage Remark:',      f.rightDamageRemark]],
       [['Place of Inspection:',  f.placeOfInspection], ['Survey by/Presence of:',   f.surveyBy || loggedInName]],
+      [['Overall Remark:',       f.overallRemark],     ['',                         '']],
     ]
     const measured = remarkRows.map(row => {
       const cells = row.map(([label, value]) => {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(8)
         const lw = doc.getTextWidth(label) + 1.5
         doc.setFont('helvetica', 'normal')
-        const lines = doc.splitTextToSize(String(value || '—'), HALF - 4 - lw)
+        const lines = label ? doc.splitTextToSize(String(value || '—'), HALF - 4 - lw) : []
         return { label, lw, lines }
       })
       const h = Math.max(...cells.map(c => c.lines.length)) * LH + 3.6
@@ -378,19 +384,21 @@ export default function ESurvey() {
       ry += row.h
     })
 
-    // ── image block: [Left | Right] / [Top (full)] / [Left Dmg | Right Dmg] ─
+    // ── image block: [Left | Right] / [Top] / [Left Dmg | Right Dmg] / [Top Dmg] ─
     const IMG_TOP = RT_Y + RT_H + 5
     const IMG_BOTTOM = H - 34                      // leave room for signature + note
     const availH = Math.max(IMG_BOTTOM - IMG_TOP, 90)
-    const h1 = availH * 0.30
-    const h2 = availH * 0.40
-    const h3 = availH * 0.30
+    const h1 = availH * 0.22                       // left / right
+    const h2 = availH * 0.28                       // top
+    const h3 = availH * 0.22                       // left / right damage
+    const h4 = availH * 0.28                       // top damage
     const cells = [
-      { label: 'LEFT SIDE',    key: 'left', url: getImageUrl(sv, 'IMG_LEFT'),  x: M,        y: IMG_TOP,           w: HALF, h: h1 },
-      { label: 'RIGHT SIDE',   key: 'right', url: getImageUrl(sv, 'IMG_RIGHT'), x: M + HALF, y: IMG_TOP,           w: HALF, h: h1 },
-      { label: 'TOP VIEW',     key: 'top', url: getImageUrl(sv, 'IMG_TOP'),   x: M,        y: IMG_TOP + h1,      w: CW,   h: h2 },
-      { label: 'LEFT DAMAGE',  key: 'leftDamage', url: getImageUrl(sv, 'Left2'),     x: M,        y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
-      { label: 'RIGHT DAMAGE', key: 'rightDamage', url: getImageUrl(sv, 'Right2'),    x: M + HALF, y: IMG_TOP + h1 + h2, w: HALF, h: h3 },
+      { label: 'LEFT SIDE',    key: 'left',        url: getImageUrl(sv, 'IMG_LEFT'),  x: M,        y: IMG_TOP,                w: HALF, h: h1 },
+      { label: 'RIGHT SIDE',   key: 'right',       url: getImageUrl(sv, 'IMG_RIGHT'), x: M + HALF, y: IMG_TOP,                w: HALF, h: h1 },
+      { label: 'TOP VIEW',     key: 'top',         url: getImageUrl(sv, 'IMG_TOP'),   x: M,        y: IMG_TOP + h1,           w: CW,   h: h2 },
+      { label: 'LEFT DAMAGE',  key: 'leftDamage',  url: getImageUrl(sv, 'Left2'),     x: M,        y: IMG_TOP + h1 + h2,      w: HALF, h: h3 },
+      { label: 'RIGHT DAMAGE', key: 'rightDamage', url: getImageUrl(sv, 'Right2'),    x: M + HALF, y: IMG_TOP + h1 + h2,      w: HALF, h: h3 },
+      { label: 'TOP DAMAGE',   key: 'topDamage',   url: getImageUrl(sv, 'Top2'),      x: M,        y: IMG_TOP + h1 + h2 + h3, w: CW,   h: h4 },
     ]
     const LABEL_H = 6
     for (const c of cells) {
@@ -501,8 +509,8 @@ export default function ESurvey() {
                         ${active ? 'bg-emerald-500 text-white ring-emerald-400/30 scale-110' : done ? 'bg-emerald-400/20 text-emerald-400 ring-emerald-400/20' : 'bg-white/10 text-white/30 ring-transparent'}`}>
                         {done ? <FiCheckCircle size={12} /> : s.id}
                       </div>
-                      <span className={`text-[9px] font-extrabold uppercase tracking-wider ${active ? 'text-emerald-400' : done ? 'text-emerald-500/50' : 'text-white/25'}`}>{s.label}</span>
-                      {i < STEPS.length - 1 && <div className={`w-4 h-px mx-1 ${done ? 'bg-emerald-400/50' : 'bg-white/10'}`} />}
+                      <span className={`hidden xl:inline text-[9px] font-extrabold uppercase tracking-wider ${active ? 'text-emerald-400' : done ? 'text-emerald-500/50' : 'text-white/25'}`}>{s.label}</span>
+                      {i < STEPS.length - 1 && <div className={`w-3 h-px mx-0.5 ${done ? 'bg-emerald-400/50' : 'bg-white/10'}`} />}
                     </div>
                   )
                 })}
@@ -516,7 +524,7 @@ export default function ESurvey() {
             {/* ── Step body (fills remaining height) ── */}
             <div className="flex-1 min-h-0 flex flex-col">
 
-              {/* Steps 1–5: image viewer + remark bar */}
+              {/* Steps 1–6: image viewer + remark bar */}
               {step < REPORT_STEP && side && (
                 <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}
                   className="flex-1 min-h-0 flex flex-col gap-2">
@@ -566,13 +574,13 @@ export default function ESurvey() {
                 </motion.div>
               )}
 
-              {/* Step 6: report — 2-col layout, no scroll */}
+              {/* Step 7: report — 2-col layout, no scroll */}
               {step === REPORT_STEP && (
                 <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }}
                   className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <form id="survey-form" onSubmit={handleSubmit} className="flex-1 min-h-0 flex gap-2 overflow-hidden">
 
-                    {/* ── LEFT: 5 images in a 2-col grid + remarks ── */}
+                    {/* ── LEFT: 6 images in a 2-col grid + remarks ── */}
                     <div className="grid grid-cols-2 grid-rows-3 gap-1.5 w-[50%] shrink-0 min-h-0">
                       {SIDES.map(s => {
                         const url = getImageUrl(activeSurvey, s.imgKey)

@@ -58,6 +58,58 @@ const todayStr = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+// DB me path ho sakta hai par server pe file nahi, isliye image load karke check karte hain.
+const okImages = new Set()
+
+function probeImage(url) {
+  if (!url) return Promise.resolve(false)
+  if (okImages.has(url)) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload  = () => { okImages.add(url); resolve(true) }
+    img.onerror = () => resolve(false)
+    img.src = url
+  })
+}
+
+// Sirf wahi buttons dikhte hain jinki image sach me available hai.
+// Check tabhi hota hai jab row screen par aaye.
+function RowImages({ row }) {
+  const ref = useRef(null)
+  const [found, setFound] = useState(null) // null = checking
+
+  useEffect(() => {
+    let cancelled = false
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      observer.disconnect()
+      const items = SIDES.map(s => ({ ...s, url: getImageUrl(row, s.imgKey) }))
+      Promise.all(items.map(i => probeImage(i.url))).then(ok => {
+        if (!cancelled) setFound(items.filter((_, n) => ok[n]))
+      })
+    })
+    observer.observe(ref.current)
+    return () => { cancelled = true; observer.disconnect() }
+  }, [row])
+
+  return (
+    <div ref={ref} className="flex items-center gap-1 min-h-[28px]">
+      {found === null && <span className="text-slate-300 text-xs animate-pulse">…</span>}
+      {found?.length === 0 && <span className="text-slate-300 text-xs">—</span>}
+      {found?.map(s => (
+        <a key={s.key} href={s.url} target="_blank" rel="noreferrer" title={`View ${s.name}`}
+          className={`w-7 h-7 rounded-lg border text-[9px] font-black flex items-center justify-center transition-all ${
+            s.damage
+              ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-600 hover:text-white'
+              : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-[#0e4a78] hover:text-white'
+          }`}>
+          {s.short}
+        </a>
+      ))}
+    </div>
+  )
+}
+
 function SortIcon({ col, sortField, sortDir }) {
   return (
     <span className="inline-flex flex-col ml-1 align-middle">
@@ -645,17 +697,7 @@ export default function ESurveyWbIn() {
                           <p className="text-[10px] text-slate-400">{r.ContainerType || ''}</p>
                         </td>
                         <td className="px-3 py-3 border-r border-slate-100">
-                          <div className="flex items-center gap-1">
-                            {SIDES.map(s => {
-                              const has = !!getImageUrl(r, s.imgKey)
-                              return (
-                                <span key={s.key} title={s.name}
-                                  className={`w-7 h-7 rounded-lg text-[9px] font-black flex items-center justify-center border ${
-                                    !has ? 'bg-slate-50 text-slate-300 border-slate-100'
-                                      : s.damage ? 'bg-red-50 text-red-600 border-red-200' : 'bg-slate-100 text-slate-700 border-slate-300'}`}>{s.short}</span>
-                              )
-                            })}
-                          </div>
+                          <RowImages row={r} />
                         </td>
                         <td className="px-3 py-3 text-center">
                           <button onClick={() => startSurvey(r)}

@@ -36,7 +36,8 @@ function mapRow(r) {
     transactionType: r.Process || '',
     documentNo: r.DocumentNo || '',
     bookingNo: r.BookingNo || '',
-    mode: r.Mode || '',
+    inMode: r.Mode || '',
+    outMode: r.OutMode || '',
     gateInDate: r.GateInDate || '',
     gateOutDate: r.GateOutDate || '',
     hrtat: r.HRTAT || '',
@@ -170,7 +171,8 @@ const ContainerHistoryStatus = () => {
       'Transaction Type': r.transactionType,
       'Document No': r.documentNo,
       'Container Status': r.bookingNo,
-      'Mode': r.mode,
+      'In Mode': r.inMode,
+      'Out Mode': r.outMode,
       'Gate In Date': formatDate(r.gateInDate),
       'Gate Out Date': formatDate(r.gateOutDate),
       'TAT Hours': r.hrtat,
@@ -180,8 +182,8 @@ const ContainerHistoryStatus = () => {
 
     // Column widths (optional, readable banane ke liye)
     worksheet['!cols'] = [
-      { wch: 16 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 26 },
-      { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 14 },
+      { wch: 16 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 26 }, { wch: 18 },
+      { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 14 },
     ]
 
     const workbook = XLSX.utils.book_new()
@@ -382,7 +384,8 @@ const ContainerHistoryStatus = () => {
                           { key: 'transactionType', label: 'Transaction Type' },
                           { key: 'documentNo', label: 'Document No' },
                           { key: 'bookingNo', label: 'Container Status' },
-                          { key: 'mode', label: 'Mode' },
+                          { key: 'inMode', label: 'In Mode' },
+                          { key: 'outMode', label: 'Out Mode' },
                           { key: 'gateInDate', label: 'Gate In Date' },
                           { key: 'gateOutDate', label: 'Gate Out Date' },
                           { key: 'hrtat', label: 'TAT Hours' },
@@ -413,7 +416,8 @@ const ContainerHistoryStatus = () => {
                           <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.transactionType}</td>
                           <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.documentNo}</td>
                           <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.bookingNo}</td>
-                          <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.mode}</td>
+                          <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.inMode}</td>
+                          <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200">{row.outMode}</td>
                           <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200 whitespace-nowrap">{formatDate(row.gateInDate)}</td>
                           <td className="px-4 sm:px-5 py-3 text-slate-700 border-r border-slate-200 whitespace-nowrap">{formatDate(row.gateOutDate)}</td>
                           <td className="px-4 sm:px-5 py-3 text-slate-700 font-medium whitespace-nowrap">{row.hrtat}</td>
@@ -422,21 +426,21 @@ const ContainerHistoryStatus = () => {
                       ))}
                       {isFetching && (
                         <tr>
-                          <td colSpan="11" className="px-6 py-8 text-center text-slate-500 bg-white">
+                          <td colSpan="12" className="px-6 py-8 text-center text-slate-500 bg-white">
                             Loading…
                           </td>
                         </tr>
                       )}
                       {!isFetching && isError && (
                         <tr>
-                          <td colSpan="11" className="px-6 py-8 text-center text-red-500 bg-white">
+                          <td colSpan="12" className="px-6 py-8 text-center text-red-500 bg-white">
                             Failed to load container history. Check backend connection.
                           </td>
                         </tr>
                       )}
                       {!isFetching && !isError && paginatedData.length === 0 && (
                         <tr>
-                          <td colSpan="11" className="px-6 py-8 text-center text-slate-500 bg-white">
+                          <td colSpan="12" className="px-6 py-8 text-center text-slate-500 bg-white">
                             <div className="flex flex-col items-center gap-2">
                               <FiSearch className="text-3xl text-slate-300" />
                               <span>No matching records found</span>

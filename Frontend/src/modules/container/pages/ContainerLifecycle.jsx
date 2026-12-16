@@ -405,7 +405,7 @@ const ContainerLifecycle = () => {
                         <thead className="bg-gradient-to-r from-[#0e4a78] to-[#0b3a5e]">
                           <tr>
                             {/* "Offload Date" column hidden (commented) */}
-                            {["Container No", "Size", "Type / ISO", "Status", "Gate In Date", "Gate Out Date", /* "Offload Date", */ "Last Location"].map(h => (
+                            {["Container No", "Size", "Type / ISO", "Status", "Gate In Date", "Gate In Mode", "Gate Out Date", "Out Mode", /* "Offload Date", */ "Last Location"].map(h => (
                               <th key={h} className="px-5 py-3 text-left font-bold text-white text-xs uppercase tracking-wider border-r border-white/10 last:border-r-0">{h}</th>
                             ))}
                           </tr>
@@ -449,8 +449,14 @@ const ContainerLifecycle = () => {
                                   <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
                                     {fmt(row.GateInDate)}
                                   </td>
+                                  <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
+                                    {row.Mode || "-"}
+                                  </td>
                                   <td className="px-5 py-3 font-bold text-slate-500 whitespace-nowrap">
                                     {fmt(row.GateOutDate)}
+                                  </td>
+                                  <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
+                                    {row.OutMode || "-"}
                                   </td>
                                   {/* Offload Date column hidden (commented)
                                   <td className="px-5 py-3 font-bold text-amber-600 whitespace-nowrap">
@@ -486,8 +492,14 @@ const ContainerLifecycle = () => {
                               <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
                                 {pickDate(gateInOut?.GateInDate, containerInfo?.gateInDate)}
                               </td>
+                              <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
+                                -
+                              </td>
                               <td className="px-5 py-3 font-bold text-slate-500 whitespace-nowrap">
                                 {pickDate(gateInOut?.GateOutDate, containerInfo?.gateOutDate)}
+                              </td>
+                              <td className="px-5 py-3 font-bold text-slate-700 whitespace-nowrap">
+                                -
                               </td>
                               {/* Offload Date column hidden (commented)
                               <td className="px-5 py-3 font-bold text-amber-600 whitespace-nowrap">

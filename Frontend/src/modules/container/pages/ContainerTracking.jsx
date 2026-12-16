@@ -16,6 +16,8 @@ const COLUMNS = [
   { key: 'ContNo',        label: 'Container No' },
   { key: 'ContSize',      label: 'Size' },
   { key: 'ContTypeName',  label: 'Type' },
+  { key: 'GateInDate',    label: 'Gate In Date',  isDate: true },
+  { key: 'GateOutDate',   label: 'Gate Out Date', isDate: true },
   { key: 'ProcessName',   label: 'Process' },
   { key: 'Location',      label: 'Location' },
 ]
@@ -26,6 +28,18 @@ const PROCESS_COLORS = {
   Import:   'text-blue-600',
   Export:   'text-purple-600',
 }
+
+// "2026-12-14T12:59:00" -> "14-12-2026 12:59"
+const formatDateTime = (value) => {
+  if (!value) return ''
+  const [date, time = ''] = String(value).split('T')
+  const [y, m, d] = date.split('-')
+  return `${d}-${m}-${y} ${time.slice(0, 5)}`.trim()
+}
+
+// Space / comma / semicolon / new line se alag karke, extra space hata kar container numbers ki list banata hai
+const splitContainers = (text) =>
+  String(text ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean)
 
 const ContainerTracking = () => {
   const [fetchTracking, { data, isFetching }] = useLazyGetContainerTrackingDataQuery()
@@ -59,9 +73,10 @@ const ContainerTracking = () => {
   }, [inputValue, allContainerNos, containers])
 
   const addContainer = (val) => {
-    const v = val.trim().toUpperCase()
-    if (!v) return
-    setContainers((prev) => (prev.includes(v) ? prev : [...prev, v]))
+    const nos = splitContainers(val)
+    if (nos.length) {
+      setContainers((prev) => Array.from(new Set([...prev, ...nos])))
+    }
     setInputValue('')
     setShowSuggestions(false)
     setActiveSuggestion(-1)
@@ -94,6 +109,27 @@ const ContainerTracking = () => {
     }
   }
 
+  const handleInputChange = (e) => {
+    // Shuru ka space / comma turant hata do
+    const value = e.target.value.toUpperCase().replace(/^[\s,;]+/, '')
+    // Number ke baad space aaye to use alag container bana do
+    if (/[\s,;]/.test(value)) {
+      addContainer(value)
+      return
+    }
+    setInputValue(value)
+    setShowSuggestions(true)
+    setActiveSuggestion(-1)
+  }
+
+  // Paste alag se handle: input box new line hata deta hai, jisse Excel ke numbers aapas me jud jaate hain
+  const handlePaste = (e) => {
+    const text = e.clipboardData.getData('text')
+    if (!/[\s,;]/.test(text)) return
+    e.preventDefault()
+    addContainer(`${inputValue} ${text}`)
+  }
+
   const removeContainer = (val) => {
     setContainers((prev) => prev.filter((c) => c !== val))
   }
@@ -102,14 +138,15 @@ const ContainerTracking = () => {
     setError(null)
     setHasQueried(true)
     setUploadRows(null)
-    const list = inputValue.trim() ? [...containers, inputValue.trim().toUpperCase()] : containers
+    const list = Array.from(new Set([...containers, ...splitContainers(inputValue)]))
     if (!list.length) {
       setError('Enter at least one container number.')
       return
     }
+    setContainers(list)
+    setInputValue('')
     try {
       await fetchTracking(list.join(',')).unwrap()
-      setInputValue('')
     } catch (err) {
       setError(err?.data?.detail || err?.data?.message || err?.error || 'Failed to fetch container data.')
     }
@@ -119,7 +156,9 @@ const ContainerTracking = () => {
     if (!rows.length) return
     const exportRows = rows.map((r) => {
       const out = {}
-      COLUMNS.forEach(({ key, label }) => { out[label] = r[key] ?? '' })
+      COLUMNS.forEach(({ key, label, isDate }) => {
+        out[label] = isDate ? formatDateTime(r[key]) : r[key] ?? ''
+      })
       return out
     })
     const ws = XLSX.utils.json_to_sheet(exportRows)
@@ -236,11 +275,8 @@ const ContainerTracking = () => {
                       <input
                         type="text"
                         value={inputValue}
-                        onChange={(e) => {
-                          setInputValue(e.target.value.toUpperCase())
-                          setShowSuggestions(true)
-                          setActiveSuggestion(-1)
-                        }}
+                        onChange={handleInputChange}
+                        onPaste={handlePaste}
                         onFocus={() => inputValue.trim() && setShowSuggestions(true)}
                         onKeyDown={handleInputKeyDown}
                         onBlur={() => {
@@ -385,7 +421,8 @@ const ContainerTracking = () => {
                           >
                             {COLUMNS.map((col) => {
                               const raw = row[col.key]
-                              const display = raw != null && raw !== '' ? String(raw) : <span className="text-slate-300">—</span>
+                              const value = col.isDate ? formatDateTime(raw) : raw
+                              const display = value != null && value !== '' ? String(value) : <span className="text-slate-300">—</span>
                               const isProcess = col.key === 'ProcessName'
                               return (
                                 <td
