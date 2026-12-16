@@ -54,7 +54,7 @@ const EMPTY_COL_FILTERS = {
 
 const GateInOutReport = () => {
   const [searchContainer, setSearchContainer] = useState('')
-  const [gateType,        setGateType]        = useState('')          // ← NEW
+  const [gateType,        setGateType]        = useState('GateIn')
   const [dateFrom,        setDateFrom]        = useState(yesterdayLocalDT())
   const [dateTo,          setDateTo]          = useState(todayLocalDT())
   const [records,         setRecords]         = useState([])
@@ -101,7 +101,7 @@ const GateInOutReport = () => {
 
   const handleClear = () => {
     setSearchContainer('')
-    setGateType('')                                                     // ← NEW
+    setGateType('GateIn')
     setDateFrom(yesterdayLocalDT())
     setDateTo(todayLocalDT())
     setRecords([])
