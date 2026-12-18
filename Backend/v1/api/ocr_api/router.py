@@ -34,6 +34,7 @@ SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
 
 
 @router.post("/ocr")
+@router.post("/v1/ocr")  # /v1/* is what IIS already proxies publicly to this backend
 async def extract_container_text(file: UploadFile = File(...)):
     try:
         contents = await file.read()
