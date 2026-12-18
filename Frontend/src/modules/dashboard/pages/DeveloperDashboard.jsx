@@ -1,3 +1,4 @@
+import { buildAssetUrl } from "../../../config/api";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FiCpu, FiCheckCircle, FiEdit3, FiAlertTriangle, FiTarget, FiZap,
@@ -43,8 +44,8 @@ const T = {
   teal: "#0d9488",
 };
 
-const AWS_IMAGE_PATH =
-  "https://container-datasets.s3.ap-south-1.amazonaws.com/reach-tracker-live-ocr";
+// Backend serves the local image if it has it, else redirects to AWS (old images).
+const AWS_IMAGE_PATH = buildAssetUrl("/v1/ocr/image");
 const imgUrl = (name) => (name ? `${AWS_IMAGE_PATH}/${name}` : "");
 const camSrcs = (name, camN) => {
   const clean = name?.trim();

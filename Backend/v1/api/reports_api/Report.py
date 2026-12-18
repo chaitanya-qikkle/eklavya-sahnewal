@@ -139,9 +139,12 @@ def _apply_camera_filenames(rows: list) -> None:
             except ValueError:
                 continue
         ts = dt.strftime("%d%m%Y%H%M%S")
-        row["CameraImage1"] = f"{device_id}_{ts}_cam1_1.jpg"
-        row["CameraImage2"] = f"{device_id}_{ts}_cam2_1.jpg"
-        row["CameraImage3"] = f"{device_id}_{ts}_cam3_1.jpg"
+        for cam in (1, 2, 3):
+            key = f"CameraImage{cam}"
+            # New images: the SP returns the local "ocr_images\<date>\..." path — keep it.
+            if "ocr_images" in str(row.get(key) or ""):
+                continue
+            row[key] = f"{device_id}_{ts}_cam{cam}_1.jpg"
 
 
 # @router.get("/reports")

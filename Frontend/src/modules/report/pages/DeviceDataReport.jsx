@@ -1,3 +1,4 @@
+import { buildAssetUrl } from "../../../config/api";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { FiSearch, FiCalendar, FiFilter, FiX, FiChevronUp, FiChevronDown, FiZoomIn, FiTag, FiMapPin, FiTruck, FiCheck } from "react-icons/fi";
 // import { SiMicrosoftexcel } from 'react-icons/si';
@@ -56,8 +57,8 @@ const DeviceDataReport = () => {
   const [searchContainer] = useLazySearchContainerQuery();
   const [updateDeviceContainer] = useUpdateDeviceDataContainerMutation();
 
-  const AWS_IMAGE_PATH =
-    "https://container-datasets.s3.ap-south-1.amazonaws.com/reach-tracker-live-ocr";
+  // Backend serves the local image if it has it, else redirects to AWS (old images).
+  const AWS_IMAGE_PATH = buildAssetUrl("/v1/ocr/image");
   // Backend returns bare filenames (e.g. <DeviceID>_<ddMMyyyyHHmmss>_camN_1.jpg) 
   const imgUrl = (name) => (name ? `${AWS_IMAGE_PATH}/${name}` : "");
   // The actually-captured frame varies (_1/_2/_3), so build all three candidates to fall back through

@@ -1,3 +1,4 @@
+import { buildAssetUrl } from "../../../config/api";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -16,8 +17,8 @@ import {
 } from "../../../store/api/ymsApi";
 import Swal from "sweetalert2";
 
-const AWS_IMAGE_PATH =
-  "https://container-datasets.s3.ap-south-1.amazonaws.com/reach-tracker-live-ocr";
+// Backend serves the local image if it has it, else redirects to AWS (old images).
+const AWS_IMAGE_PATH = buildAssetUrl("/v1/ocr/image");
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const getField = (row, ...keys) => {
