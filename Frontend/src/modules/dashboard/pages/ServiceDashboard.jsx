@@ -1,4 +1,4 @@
-import { buildAssetUrl } from "../../../config/api";
+import { deviceImageUrl } from "../../../config/api";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -17,8 +17,6 @@ import {
 } from "../../../store/api/ymsApi";
 import Swal from "sweetalert2";
 
-// Backend serves the local image if it has it, else redirects to AWS (old images).
-const AWS_IMAGE_PATH = buildAssetUrl("/v1/ocr/image");
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const getField = (row, ...keys) => {
@@ -289,14 +287,14 @@ const TransactionCard = ({ row, onOpen }) => {
   const cam1Base = row.CameraImage1?.trim() || row.cameraimage1?.trim() || "";
   const cam2Base = row.CameraImage2?.trim() || row.cameraimage2?.trim() || "";
   const cam1Srcs = cam1Base ? [
-    `${AWS_IMAGE_PATH}/${cam1Base}`,
-    `${AWS_IMAGE_PATH}/${cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_2.jpg")}`,
-    `${AWS_IMAGE_PATH}/${cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_3.jpg")}`,
+    deviceImageUrl(cam1Base),
+    deviceImageUrl(cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_2.jpg")),
+    deviceImageUrl(cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_3.jpg")),
   ] : [];
   const cam2Srcs = cam2Base ? [
-    `${AWS_IMAGE_PATH}/${cam2Base}`,
-    `${AWS_IMAGE_PATH}/${cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_2.jpg")}`,
-    `${AWS_IMAGE_PATH}/${cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_3.jpg")}`,
+    deviceImageUrl(cam2Base),
+    deviceImageUrl(cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_2.jpg")),
+    deviceImageUrl(cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_3.jpg")),
   ] : [];
 
   return (
@@ -381,14 +379,14 @@ const TransactionModal = ({ tid, list, view, onClose, onNavigate, onSetView, onS
   const cam1Base = row ? (row.CameraImage1?.trim() || row.cameraimage1?.trim() || "") : "";
   const cam2Base = row ? (row.CameraImage2?.trim() || row.cameraimage2?.trim() || "") : "";
   const cam1Srcs = cam1Base ? [
-    `${AWS_IMAGE_PATH}/${cam1Base}`,
-    `${AWS_IMAGE_PATH}/${cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_2.jpg")}`,
-    `${AWS_IMAGE_PATH}/${cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_3.jpg")}`,
+    deviceImageUrl(cam1Base),
+    deviceImageUrl(cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_2.jpg")),
+    deviceImageUrl(cam1Base.replace(/_cam1_1\.jpg$/i, "_cam1_3.jpg")),
   ] : [];
   const cam2Srcs = cam2Base ? [
-    `${AWS_IMAGE_PATH}/${cam2Base}`,
-    `${AWS_IMAGE_PATH}/${cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_2.jpg")}`,
-    `${AWS_IMAGE_PATH}/${cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_3.jpg")}`,
+    deviceImageUrl(cam2Base),
+    deviceImageUrl(cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_2.jpg")),
+    deviceImageUrl(cam2Base.replace(/_cam2_1\.jpg$/i, "_cam2_3.jpg")),
   ] : [];
 
   const [modalContNo, setModalContNo] = useState("");

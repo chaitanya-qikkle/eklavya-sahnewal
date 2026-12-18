@@ -33,6 +33,15 @@ export const buildAssetUrl = (path) => {
   return path;
 };
 
+// Device camera images: new rows carry a local "ocr_images\<date>\<file>" path
+// (served by the backend); old rows carry a bare filename that lives on AWS.
+const AWS_IMAGE_BASE = 'https://container-datasets.s3.ap-south-1.amazonaws.com/reach-tracker-live-ocr';
+export const deviceImageUrl = (name) => {
+  if (!name) return '';
+  if (name.includes('ocr_images')) return buildAssetUrl(`/v1/ocr/image/${name.replace(/\\/g, '/')}`);
+  return `${AWS_IMAGE_BASE}/${name}`;
+};
+
 // API endpoints
 export const API_ENDPOINTS = {
   // Authentication
