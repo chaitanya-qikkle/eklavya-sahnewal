@@ -48,13 +48,19 @@ async def extract_container_text(file: UploadFile = File(...)):
             c for c in recognized_text if c.isalnum() or c in ("_", "-")
         )
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        ext = os.path.splitext(file.filename or "")[1] or ".jpg"
-        filename = f"{recognized_text}_{timestamp}{ext}"
+        # Keep the filename that came with the uploaded image (basename only,
+        # so a client can't write outside the folder).
+        original = os.path.basename((file.filename or "").replace("\\", "/")).strip()
+        if not original or original in (".", ".."):
+            original = f"{recognized_text}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+
         # Store under ocr_images/<YYYY-MM-DD>/
         day_folder = SAVE_FOLDER / datetime.now().strftime("%Y-%m-%d")
         day_folder.mkdir(parents=True, exist_ok=True)
-        save_path = day_folder / filename
+        save_path = day_folder / original
+        if save_path.exists():  # same name uploaded again the same day: don't overwrite
+            stem, ext = os.path.splitext(original)
+            save_path = day_folder / f"{stem}_{datetime.now().strftime('%H%M%S%f')}{ext}"
 
         with open(save_path, "wb") as f:
             f.write(contents)
@@ -62,6 +68,7 @@ async def extract_container_text(file: UploadFile = File(...)):
         return JSONResponse(
             content={
                 "container_number": recognized_text,
+                "container_numbers": recognized_text,
                 "saved_image": str(save_path),
             },
             status_code=200,
