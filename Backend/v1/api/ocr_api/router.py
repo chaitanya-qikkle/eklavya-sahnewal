@@ -50,7 +50,10 @@ async def extract_container_text(file: UploadFile = File(...)):
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         ext = os.path.splitext(file.filename or "")[1] or ".jpg"
         filename = f"{recognized_text}_{timestamp}{ext}"
-        save_path = SAVE_FOLDER / filename
+        # Store under ocr_images/<YYYY-MM-DD>/
+        day_folder = SAVE_FOLDER / datetime.now().strftime("%Y-%m-%d")
+        day_folder.mkdir(parents=True, exist_ok=True)
+        save_path = day_folder / filename
 
         with open(save_path, "wb") as f:
             f.write(contents)
