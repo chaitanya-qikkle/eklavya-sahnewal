@@ -67,7 +67,6 @@ async def extract_container_text(file: UploadFile = File(...)):
 
         return JSONResponse(
             content={
-                "container_number": recognized_text,
                 "container_numbers": recognized_text,
                 "saved_image": str(save_path),
             },
